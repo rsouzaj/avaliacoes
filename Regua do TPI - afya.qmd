@@ -1,0 +1,628 @@
+---
+title: "Régua do TPI"
+format: html
+---
+
+
+```{r packages}
+#| echo: false
+#| warning: false
+
+library(tidyverse)
+library(readr)
+library(viridis)
+library(readxl)
+```
+
+
+```{r load_data}
+#| echo: false
+#| warning: false
+#| include: false
+
+# Arquivos mais antigos estão em xls e os mais novos em csv
+# directory_xlsx_2024_2 <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/TPI_2024_2_internato/"    
+
+# directory_xlsx_2025_1 <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/TPI_2025_1/"
+
+# directory_csv_2025_2 <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/TPI_2025_2/"
+
+tabelas_agregadas <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/tabelas_agregadas"
+
+# Novos diretórios para ler; alguns em xlsx e outros em xls.
+directory_2023_1 <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/2023_1"
+
+directory_2023_2 <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/2023_2"
+
+directory_2024_1 <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/2024_1"
+
+directory_2024_2 <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/2024_2"
+
+directory_2025_1 <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/2025_1"
+
+directory_2025_2 <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/2025_2"
+
+
+
+# Vetor com os diretórios
+diretorios <- c(  #cria um vetor com todos os diretórios para aplicar a função read_and_label
+  # directory_xlsx_2024_2 ,
+  # # directory_xlsx_2025_1,  # Problema: os diretórios precisam ter a mesma extensão, por causa da função. Verificar se há alguma alternativa...
+  # directory_csv_2025_2 # testar com o segundo purrr::walk mudando para csv.
+
+directory_2023_1,
+directory_2023_2,
+directory_2024_1,
+directory_2024_2,
+directory_2025_1,
+directory_2025_2
+
+)
+
+```
+
+
+```{r funcao_read_label_original}
+#| echo: false
+#| warning: false
+#| include: false
+
+# Função onde inserimos o local dos dados (diretório), informamos a saída e o tipo de arquivo que estamos buscando.
+
+# Use this command in the terminal to change all xls files into xlsx files: 
+# Copy and paste the following code into a PowerShell terminal.
+
+# $excel = New-Object -ComObject Excel.Application
+# $excel.Visible = $false
+
+# Get-ChildItem "C:\Users\rsouz\OneDrive - AFYA PARTICIPACOES S.A\Coordenação da medicina\Avaliações\TPI - todos\2025_2" -Filter *.xls | ForEach-Object {
+#     $workbook = $excel.Workbooks.Open($_.FullName)
+#     $newPath = $_.FullName + "x"
+#     $workbook.SaveAs($newPath, 51)
+#     $workbook.Close($false)
+# }
+
+# $excel.Quit()
+
+# Use this function: 
+
+read_label_and_save_xlsx <- function(directory, output_folder, pattern = "\\.xlsx$"){
+
+# lê o arquivo no diretório e nomeia uma coluna para que possamos identificar a origem dos dados
+    read_and_label <- function(file){
+        data <- read_excel(file, skip = 4)
+        data <- dplyr::mutate(tibble::as_tibble(data), dplyr::across(dplyr::any_of("Matrícula"), 
+            as.character))
+      data$file_name <- basename(file) # cria uma coluna com o nome do arquivo
+      return(data)
+    }
+
+
+  # Garante que a pasta de destino existe
+  if (!dir.exists(output_folder)) {
+    dir.create(output_folder, recursive = TRUE)
+  }
+
+  # Lista os arquivos .xlsx ou csv (depende do arquivo que quer carregar) no diretório
+  file_list <- list.files(path = directory, pattern = pattern, full.names = TRUE)
+
+    # Lê e combina os dados
+  data <- file_list |>
+    lapply(read_and_label) |> #função de apoio para  "read_and_label_save"
+    dplyr::bind_rows()
+
+# Gera nome limpo com janitor
+  raw_name <- basename(directory) # pega o nome do arquivo do diretório, por exemplo: "integradora"
+  clean_name <- janitor::make_clean_names(raw_name) #deixa legível para o sistema
+  output_name <- paste0(clean_name, ".csv") # acrescenta o _data e extensão em csv
+  output_path <- file.path(output_folder, output_name)
+
+  # Salva o arquivo como CSV
+  write.csv(data, file = output_path, row.names = FALSE)
+  
+  message("Arquivo CSV salvo em: ", output_path)
+
+}
+
+
+## Formato csv (tenho que achar uma forma melhor)
+
+read_label_and_save_csv <- function(directory, output_folder, pattern = "\\.csv$"){
+
+# lê o arquivo no diretório e nomeia uma coluna para que possamos identificar a origem dos dados
+    read_and_label <- function(file){
+        data <- read_csv(file)
+        data <- dplyr::mutate(tibble::as_tibble(data), dplyr::across(dplyr::any_of("Matrícula"), 
+            as.character))
+      data$file_name <- basename(file) # cria uma coluna com o nome do arquivo
+      return(data)
+    }
+
+
+  # Garante que a pasta de destino existe
+  if (!dir.exists(output_folder)) {
+    dir.create(output_folder, recursive = TRUE)
+  }
+
+  # Lista os arquivos .xlsx ou csv (depende do arquivo que quer carregar) no diretório
+  file_list <- list.files(path = directory, pattern = pattern, full.names = TRUE)
+
+    # Lê e combina os dados
+  data <- file_list |>
+    lapply(read_and_label) |> #função de apoio para  "read_and_label_save"
+    dplyr::bind_rows()
+
+# Gera nome limpo com janitor
+  raw_name <- basename(directory) # pega o nome do arquivo do diretório, por exemplo: "integradora"
+  clean_name <- janitor::make_clean_names(raw_name) #deixa legível para o sistema
+  output_name <- paste0(clean_name, ".csv") # acrescenta o _data e extensão em csv
+  output_path <- file.path(output_folder, output_name)
+
+  # Salva o arquivo como CSV
+  write.csv(data, file = output_path, row.names = FALSE)
+  
+  message("Arquivo CSV salvo em: ", output_path)
+
+}
+
+
+
+```
+
+
+```{r read_and_label_new}
+#| echo: false
+#| warning: false
+#| include: false
+
+# r function Better to use the anterior function. Simplier, but needs to transform all files to xlsx.
+read_label_and_save <- function(directory, output_folder, pattern = NULL,
+                                skip_xlsx = 4, skip_csv = 0) {
+  if (!dir.exists(output_folder)) dir.create(output_folder, recursive = TRUE)
+
+  pattern_use <- if (is.null(pattern)) "(?i)\\.(xlsx|xls|csv)$" else pattern
+  files <- list.files(path = directory, pattern = pattern_use,
+                      full.names = TRUE, ignore.case = TRUE)
+  if (length(files) == 0) return(invisible(tibble::tibble()))
+
+  read_one <- function(file) {
+    ext <- tolower(tools::file_ext(file))
+    dat <- switch(ext,
+                  xlsx = readxl::read_excel(file, skip = skip_xlsx),
+                  xls  = readxl::read_xls(file, skip = skip_xlsx),
+                  csv  = readr::read_csv(file, show_col_types = FALSE, skip = skip_csv),
+                  stop("Unsupported file type: ", ext))
+    dat <- tibble::as_tibble(dat)
+    dat <- dplyr::mutate(dat, dplyr::across(dplyr::any_of("Matrícula"), as.character))
+    dat$file_name <- basename(file)
+    dat
+  }
+
+  data <- lapply(files, read_one) |> dplyr::bind_rows()
+  out_name <- paste0(janitor::make_clean_names(basename(directory)), ".csv")
+  out_path <- file.path(output_folder, out_name)
+  write.csv(data, file = out_path, row.names = FALSE)
+  invisible(data)
+}
+```
+```{r lista_diretorios}
+#| echo: false
+#| warning: false
+#| include: false
+
+# Para uso com a função melhorada, basta usar o padrão NULL, que vai ler tanto xlsx quanto csv, e a função vai identificar a extensão e ler da forma correta. Assim, não precisa criar uma função para cada tipo de arquivo.
+purrr::walk(diretorios, ~ read_label_and_save_xlsx(.x, output_folder = tabelas_agregadas))
+
+# deprecada, pois a função read_label_and_save já consegue ler ambos os tipos de arquivos, então não é necessário criar funções separadas para xlsx e csv. A função read_label_and_save é mais flexível e pode lidar com ambos os formatos sem necessidade de especificar o tipo de arquivo na chamada da função.
+
+#purrr::walk(diretorios, ~ read_label_and_save_xlsx(.x, output_folder = tabelas_agregadas, pattern = "\\.xlsx$"))
+# Caminha por cada diretório acima, aplica a função nas tabelas e salva como uma única tabela em csv no folder definido em "tabelas_agregadas"
+
+#purrr::walk(diretorios, ~ read_label_and_save_csv(.x, output_folder = tabelas_agregadas, pattern = "\\.csv$")) # Problema com matricula uma é dbl outra caracter.
+
+```
+
+```{r join_tables}
+#| echo: false
+#| warning: false
+#| include: false
+
+
+# selecting the columns of interest for the analysis, and renaming them for better readability
+# join all files into one table.]
+# path = tabelas_agregadas
+
+tpi_agregado <- "C:/Users/rsouz/OneDrive - AFYA PARTICIPACOES S.A/Coordenação da medicina/Avaliações/TPI - todos/TPI-agregado"
+
+# coerce 'Matrícula' to character in each file, then bind and save
+list.files(tabelas_agregadas, pattern = "\\.csv$", full.names = TRUE) |>
+  lapply(function(f) {
+    readr::read_csv(f, show_col_types = FALSE) |>
+      dplyr::mutate(dplyr::across(dplyr::any_of("Matrícula"), as.character),
+                    dplyr::across(dplyr::any_of("ARCP"), as.numeric),# problema está aqui.
+                    dplyr::across(dplyr::any_of("ARSP"), as.numeric) # e aqui.
+      )
+  }) |>
+  dplyr::bind_rows() |>
+ # dplyr::mutate(file_name = stringr::str_remove(file_name, "\\.xlsx$|\\.csv$")) |>
+  readr::write_csv(file.path(tpi_agregado, "tpi_agregado.csv"))
+
+```
+
+
+```{r load_agregado}
+#| echo: false
+#| warning: false
+
+
+tpi_agregado <- read_csv(file.path(tpi_agregado, "tpi_agregado.csv"), show_col_types = FALSE)
+
+```
+
+
+```{r preprocessing}
+#| echo: false
+#| warning: false
+
+tpi_agradado_analise <- tpi_agregado |>
+  mutate(
+    periodo = case_when(
+      str_detect(file_name, "proficiencia-1-1.csv|proficincia-1-1-i|proficiencia-1-1.xlsx|FASE 1.x|1º Período.") ~ "1",
+
+      str_detect(file_name, "proficiencia-1-2.csv|proficincia-1-2-i|proficiencia-1-2.xlsx|FASE 2.x|2º Período.") ~ "2",
+
+      str_detect(file_name, "proficiencia-1-3.csv|proficincia-1-3-i|proficiencia-1-3.xlsx|FASE 3.x|3º Período.") ~ "3",
+
+      str_detect(file_name, "proficiencia-1-4.csv|proficincia-1-4-i|proficiencia-1-4.xlsx|FASE 4.x|4º Período.") ~ "4",
+
+      str_detect(file_name, "proficiencia-1-5.csv|proficincia-1-5-i|proficiencia-1-5.xlsx|FASE 5.x|5º Período.") ~ "5",
+
+      str_detect(file_name, "proficiencia-1-6.csv|proficincia-1-6-i|proficiencia-1-6.xlsx|FASE 6.x|6º Período.") ~ "6",
+
+      str_detect(file_name, "proficiencia-1-7.csv|proficincia-1-7-i|proficiencia-1-7.xlsx|FASE 7.x|7º Período.") ~ "7",
+
+      str_detect(file_name, "proficiencia-1-8.csv|proficincia-1-8-i|proficiencia-1-8.xlsx|FASE 8.x|8º Período.") ~ "8",
+
+      str_detect(file_name, "proficiencia-1-9.csv|proficincia-1-9-i|proficiencia-1-9.xlsx|FASE 9.x|9º Período.") ~ "9",
+
+      str_detect(file_name, "proficiencia-1-10.csv|proficincia-1-10-i|proficincia-1-10.xlsx|FASE 10.x|10º Período.|proficiencia-1-10.xlsx") ~ "10",
+
+      str_detect(file_name, "proficiencia-1-11.csv|proficincia-1-11-i|proficincia-1-11.xlsx|FASE 11.x|11º Período.|proficiencia-1-11.xlsx") ~ "11",
+
+      str_detect(file_name, "proficiencia-1-12.csv|proficincia-1-12-i|proficincia-1-12.xlsx|FASE 12.x|12º Período.|proficiencia-1-12.xlsx") ~ "12",
+    ),
+    periodo = fct_relevel(periodo, "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"),
+    periodo_reg = scale(as.numeric(periodo)), # normaliza o período para usar em regressão
+    # Não há necessidade de normalizar o período, pois o resultado é mesmo e mais difícil de interpretar.
+    arcp = floor(ARCP * 100)
+    ) |> 
+      filter(!is.na(arcp))|>
+  dplyr::select(Matrícula, Nome,Nota, arcp, periodo, periodo_reg) 
+  
+
+```
+
+
+```{r view_arcp_periodo}
+#| echo: false
+#| warning: false
+
+tpi_agradado_analise |>
+  group_by(periodo) |>
+  summarise(media_arcp = mean(arcp, na.rm = TRUE)) |>
+  ggplot(aes(x = periodo, y = media_arcp, group = 1)) +
+  geom_line() +
+  geom_point() +
+  labs(title = "Média do ARCP por Período",
+       x = "Período",
+       y = "Média do ARCP") +
+  theme_minimal() +  # expanse Y axis from zero to 100
+  scale_y_continuous(limits = c(0, 100),
+                     breaks = seq(0, 100, by = 10)) +
+  theme(panel.grid.major = element_line(color = "gray", size = 0.5),
+        panel.grid.minor = element_line(color = "lightgray", size = 0.25))
+```
+
+```{r View_median_arcp_periodo}
+#| echo: false
+#| warning: false
+
+# prepara dados e usa mapeamento aesthetic para gerar a legenda (sem graphics::legend)
+plot_data <- tpi_agradado_analise |>
+  group_by(periodo) |>
+  summarize(
+    mediana_arcp = median(arcp, na.rm = TRUE),
+    media_arcp  = mean(arcp, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  tidyr::pivot_longer(
+    cols = c(mediana_arcp, media_arcp),
+    names_to = "metrica",
+    values_to = "valor"
+  ) |>
+  dplyr::mutate(metrica = dplyr::recode(metrica, mediana_arcp = "Mediana", media_arcp = "Média"))
+
+plot <- ggplot(plot_data, aes(x = periodo, y = valor, color = metrica, linetype = metrica, group = metrica)) +
+  geom_line(alpha = 0.8) +
+  geom_point(alpha = 0.8) +
+  labs(title = "Mediana e Média do ARCP por Período", x = "Período", y = "ARCP", color = "Métrica", linetype = "Métrica") +
+  scale_color_manual(values = c("Mediana" = "black", "Média" = "red")) +
+  scale_linetype_manual(values = c("Mediana" = "solid", "Média" = "dashed")) +
+  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 10)) +
+  theme_minimal() +
+  theme(panel.grid.major = element_line(color = "gray", size = 0.5),
+        panel.grid.minor  = element_line(color = "lightgray", size = 0.25))
+
+plot
+
+```
+
+
+## Machine learnig
+ Predict ARCP based on the period, using a polynomial regression model.
+
+ Predição para todos os períodos.
+
+```{r machine_learning}
+#| echo: false
+#| warning: false
+
+# split data into training and testing sets
+set.seed(123) # for reproducibility
+train_indices <- sample(nrow(tpi_agradado_analise), size = 0.8 * nrow(tpi_agradado_analise))
+train_data <- tpi_agradado_analise[train_indices, ]
+test_data <- tpi_agradado_analise[-train_indices, ]
+
+# fit a polynomial regression model
+model_poly <- lm(arcp ~ poly(as.numeric(periodo), degree = 3), data = train_data)
+# make predictions on the test set
+
+model_linear <- lm(arcp ~ as.numeric(periodo), data = train_data)
+
+test_data$predicted_arcp <- predict(model_poly, newdata = test_data)
+```
+
+
+```{r view_predictions}
+#| echo: false
+#| warning: false
+
+# View predicted vs actual ARCP
+ggplot(test_data, aes(x = as.numeric(periodo), y = arcp)) +
+  geom_point(color = "green", alpha = 0.5) +
+  geom_line(aes(y = predicted_arcp), color = "red", linetype = "dashed") +
+  geom_line(aes(y = predict(model_linear, newdata = test_data)), color = "darkblue", linetype = "solid") +
+  annotate(geom = "text", label = "   red = polynomial; \n green = linear", x = 5, y = 10, color = "black", size = 4) +
+  labs(title = "Predicted vs Actual Correct answers (%)",
+       x = "Period",
+       y = "Correct answers (%)") +
+  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 10))+
+  scale_x_continuous(breaks = 1:12) +
+  theme_minimal()
+
+```
+
+
+```{r aic_comparison}
+#| echo: false
+#| warning: false
+
+# comparar os modelos usando AIC
+aic_poly <- AIC(model_poly)
+aic_linear <- AIC(model_linear)
+cat("AIC for polynomial model:", aic_poly, "\n")
+cat("AIC for linear model:", aic_linear, "\n")
+
+```
+
+# Predição até o oitavo período.
+
+```{r machine_learning_1_8}
+#| echo: false
+#| warning: false
+
+# apenas até o oitavo período.
+
+tpi_oitavo_periodo <- tpi_agradado_analise |>
+  filter(periodo %in% c("1", "2", "3", "4", "5", "6", "7", "8"))
+
+# split data into training and testing sets
+set.seed(123) # for reproducibility
+train_indices_8 <- sample(
+  nrow(tpi_oitavo_periodo),
+  size = 0.8 * nrow(tpi_oitavo_periodo)
+)
+train_data <- tpi_oitavo_periodo[train_indices_8, ]
+test_data <- tpi_oitavo_periodo[-train_indices_8, ]
+
+# fit a polynomial regression model
+model_poly <- lm(
+  arcp ~ poly(as.numeric(periodo), degree = 3),
+  data = train_data
+)
+# make predictions on the test set
+
+model_linear <- lm(arcp ~ as.numeric(periodo), data = train_data)
+
+test_data$predicted_arcp <- predict(model_poly, newdata = test_data)
+```
+
+```{r view_predictions_1_8}
+#| echo: false
+#| warning: false
+
+# View predicted vs actual ARCP
+ggplot(test_data, aes(x = as.numeric(periodo), y = arcp)) +
+  geom_point(color = "blue", alpha = 0.5) +
+  geom_line(aes(y = predicted_arcp), color = "red", linetype = "dashed") +
+  geom_line(aes(y = predict(model_linear, newdata = test_data)), color = "green", linetype = "solid") +
+  annotate(geom = "text", label = "   red = polynomial; \n green = linear", x = 5, y = 10, color = "black", size = 4) +
+  labs(title = "Predicted vs Actual ARCP - First to Eighth Period",
+       x = "Period",
+       y = "Correct answers (%)") +
+  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 10))+
+  scale_x_continuous(breaks = 1:8) +
+  theme_minimal()
+
+```
+
+```{r machine_learning_4_12}
+#| echo: false
+#| warning: false
+
+# apenas do quarto ao décimo segundo período.
+tpi_quarto_periodo <- tpi_agradado_analise |>
+  filter(periodo %in% c("4", "5", "6", "7", "8", "9", "10", "11", "12"))
+
+# split data into training and testing
+set.seed(123) # for reproducibility
+train_indices_4_12 <- sample(
+  nrow(tpi_quarto_periodo),
+  size = 0.8 * nrow(tpi_quarto_periodo)
+)
+train_data <- tpi_quarto_periodo[train_indices_4_12, ]
+test_data <- tpi_quarto_periodo[-train_indices_4_12, ]
+
+```
+
+
+```{r view_predictions_4_12}
+# fit a polynomial regression model
+model_poly <- lm(
+  arcp ~ poly(as.numeric(periodo), degree = 3),
+  data = train_data
+)
+# make predictions on the test set
+model_linear <- lm(arcp ~ as.numeric(periodo), data = train_data)
+
+test_data$predicted_arcp <- predict(model_poly, newdata = test_data)
+
+# View predicted vs actual ARCP
+ggplot(test_data, aes(x = as.numeric(periodo), y = arcp)) +
+  geom_point(color = "blue", alpha = 0.5) +
+  geom_line(aes(y = predicted_arcp), color = "red", linetype = "dashed") +
+  geom_line(aes(y = predict(model_linear, newdata = test_data)), color = "green", linetype = "solid") +
+  annotate(geom = "text", label = "   red = polynomial; \n green = linear", x = 5, y = 10, color = "black", size = 4) +
+  labs(title = "Predicted vs Actual ARCP - Fourth to Twelfth Period",
+       x = "Period",
+       y = "Correct answers (%)") +
+  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 10))+
+  scale_x_continuous(breaks = 4:12) +
+  theme_minimal()
+
+
+```
+```{r p90_arcp_periodo}
+#| echo: false
+#| warning: false
+
+# separar o p90 por período
+p90_data <- tpi_agradado_analise |>
+  group_by(periodo) |>
+  summarize(p90_arcp = quantile(arcp, 0.9, na.rm = TRUE), .groups = "drop")
+
+# Se usarmos o p95, piora mas ainda, nosso terceiro período fica com nota maior do que o 11º período, o que não faz sentido.
+
+p90_data |>
+  ggplot(aes(x = periodo, y = p90_arcp, group = 1)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = "90º Percentil do ARCP por Período",
+    x = "Período",
+    y = "90º Percentil do ARCP"
+  ) +
+  theme_minimal() + # expanse Y axis from zero to 100
+  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, by = 10)) +
+  theme(
+    panel.grid.major = element_line(color = "gray", linewidth = 0.5),
+    panel.grid.minor = element_line(color = "lightgray", linewidth = 0.25)
+  )
+```
+
+## Precisamos identificar os outliers e tratá-los. Provavelmente as notas foram obtidas com uso de meios irregulares, de acordo com as denúncias que recebemos, e isso pode estar distorcendo a análise.
+```{r boxplot_arcp_periodo}
+#| echo: false
+#| warning: false
+
+tpi_agradado_analise |>
+  ggplot(aes(x = arcp, fill = periodo)) +
+  geom_boxplot() +
+  labs(title = "Boxplot do ARCP por Período", x = "ARCP (%)") +
+  theme_minimal() +
+  #scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, by = 10)) +
+  theme(
+    panel.grid.major = element_line(color = "gray", linewidth = 0.5),
+    panel.grid.minor = element_line(color = "lightgray", linewidth = 0.25)
+  )
+```
+
+
+```{r remove_outliers}
+#| echo: false
+#| warning: false
+
+# Remove outliers using IQR method using arcp as the variable of interest
+tpi_agradado_analise_n_outliers <- tpi_agradado_analise |>
+  group_by(periodo) |>
+  filter(
+    arcp >= quantile(arcp, 0.25, na.rm = TRUE) - 1.5 * IQR(arcp, na.rm = TRUE) &
+    arcp <= quantile(arcp, 0.75, na.rm = TRUE) + 1.5 * IQR(arcp, na.rm = TRUE)
+  ) |>
+  ungroup() 
+
+
+
+# Remove basede on the SD percentile, which is more robust to outliers.
+ tpi_agradado_analise_n_outliers <- tpi_agradado_analise |>
+  group_by(periodo) |>
+  filter(
+    arcp >= mean(arcp, na.rm = TRUE) - 2 * sd(arcp, na.rm = TRUE) &
+    arcp <= mean(arcp, na.rm = TRUE) + 2 * sd(arcp, na.rm = TRUE)
+  ) |>
+  ungroup()
+
+
+```
+
+
+```{r machine_learning_no_outliers}
+#| echo: false
+#| warning: false
+
+# split data into training and testing
+set.seed(123) # for reproducibility
+train_indices_no_outliers <- sample(
+  nrow(tpi_agradado_analise_n_outliers),
+  size = 0.8 * nrow(tpi_agradado_analise_n_outliers)
+)
+train_data_no_outliers <- tpi_agradado_analise_n_outliers[train_indices_no_outliers, ]
+test_data_no_outliers <- tpi_agradado_analise_n_outliers[-train_indices_no_outliers, ] 
+
+# fit a polynomial regression model
+model_poly_no_outliers <- lm(
+  arcp ~ poly(as.numeric(periodo), degree = 3),
+  data = train_data_no_outliers
+)
+# make predictions on the test set
+model_linear_no_outliers <- lm(arcp ~ as.numeric(periodo), data = train_data_no_outliers)
+
+test_data_no_outliers$predicted_arcp <- predict(model_poly_no_outliers, newdata = test_data_no_outliers)
+
+# View predicted vs actual ARCP
+ggplot(test_data_no_outliers, aes(x = as.numeric(periodo), y = arcp)) +
+  geom_point(color = "blue", alpha = 0.5) +
+  geom_line(aes(y = predicted_arcp), color = "red", linetype = "dashed") +
+  geom_line(aes(y = predict(model_linear_no_outliers, newdata = test_data_no_outliers)), color = "green", linetype = "solid") +
+  annotate(geom = "text", label = "   red = polynomial; \n
+  green = linear", x = 5, y = 10, color = "black", size = 4) +
+  labs(title = "Predicted vs Actual ARCP (No Outliers)",
+       x = "Period",
+       y = "Correct answers (%)") +
+  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 10))+
+  scale_x_continuous(breaks = 1:12) +
+  theme_minimal()
+
+
+
+```
